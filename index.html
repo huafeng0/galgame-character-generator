@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎮 Galgame Character Generator | ギャルゲーキャラ生成器</title>
+<style>
+  :root {
+    --bg: #0a0a12;
+    --panel: #111122;
+    --accent: #e91e63;
+    --accent2: #ff6090;
+    --gold: #d4a853;
+    --text: #e8e8f0;
+    --sub: #aaaacc;
+    --border: #2a2a40;
+    --dialog-bg: rgba(10,10,30,0.92);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at 30% 50%, rgba(233,30,99,0.06) 0%, transparent 60%),
+      radial-gradient(ellipse at 70% 30%, rgba(100,60,180,0.05) 0%, transparent 60%),
+      radial-gradient(ellipse at 50% 80%, rgba(40,60,160,0.04) 0%, transparent 50%);
+    font-family: 'Segoe UI', 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
+    color: var(--text);
+  }
+
+  /* ============ MAIN CONTAINER ============ */
+  .vn-container {
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    position: relative;
+  }
+
+  /* ============ HEADER ============ */
+  .vn-header {
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .vn-header h1 {
+    font-size: 1.6rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #ff6090, #e91e63, #ff9800, #ff6090);
+    background-size: 300% 300%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: gradientShift 4s ease-in-out infinite;
+    letter-spacing: 0.03em;
+  }
+  @keyframes gradientShift {
+    0%,100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  .vn-header .subtitle {
+    font-size: 0.78rem;
+    color: var(--sub);
+    letter-spacing: 0.08em;
+  }
+
+  /* ============ SCREEN AREA ============ */
+  .vn-screen {
+    position: relative;
+    border-radius: 12px 12px 0 0;
+    overflow: hidden;
+    background: #000;
+    aspect-ratio: 16/10;
+    min-height: 420px;
+    box-shadow:
+      0 0 0 2px rgba(255,255,255,0.06),
+      0 8px 40px rgba(0,0,0,0.6),
+      inset 0 0 120px rgba(0,0,0,0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .vn-screen img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: opacity 0.6s ease;
+  }
+
+  /* Loading state */
+  .loading-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: rgba(5,5,20,0.85);
+    z-index: 5;
+  }
+  .loading-overlay.hidden { display: none; }
+
+  .loading-spinner {
+    width: 48px;
+    height: 48px;
+    border: 3px solid rgba(255,255,255,0.1);
+    border-top-color: var(--accent2);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text {
+    color: var(--sub);
+    font-size: 0.85rem;
+    letter-spacing: 0.05em;
+  }
+
+  /* Fallback placeholder */
+  .placeholder-art {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, #1a1030 0%, #0d1a2a 50%, #1a0a20 100%);
+    color: rgba(255,255,255,0.25);
+    gap: 12px;
+  }
+  .placeholder-art .icon { font-size: 5rem; }
+  .placeholder-art .msg { font-size: 0.8rem; letter-spacing: 0.05em; }
+
+  /* Scene overlays */
+  .scene-vignette {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,0.6) 100%);
+    z-index: 2;
+  }
+
+  .scene-name-tag {
+    position: absolute;
+    top: 16px;
+    left: 16px;
+    z-index: 3;
+    background: rgba(0,0,0,0.7);
+    backdrop-filter: blur(8px);
+    color: #fff;
+    padding: 6px 14px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    border-left: 3px solid var(--accent2);
+  }
+
+  /* ============ DIALOG BOX ============ */
+  .vn-dialog-box {
+    background: var(--dialog-bg);
+    border-radius: 0 0 12px 12px;
+    border: 2px solid var(--border);
+    border-top: 1px solid rgba(255,255,255,0.08);
+    padding: 18px 22px;
+    min-height: 110px;
+    box-shadow: 0 -4px 20px rgba(0,0,0,0.4);
+    position: relative;
+  }
+
+  .vn-dialog-box .speaker-name {
+    position: absolute;
+    top: -28px;
+    left: 16px;
+    background: var(--accent);
+    color: #fff;
+    padding: 5px 18px;
+    border-radius: 6px 6px 0 0;
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 0.04em;
+    box-shadow: 0 -2px 10px rgba(233,30,99,0.3);
+  }
+
+  .vn-dialog-box .dialog-text {
+    font-size: 0.95rem;
+    line-height: 1.7;
+    color: var(--text);
+    letter-spacing: 0.02em;
+    margin-top: 4px;
+  }
+
+  /* ============ CHARACTER STATS PANEL ============ */
+  .stats-row {
+    display: flex;
+    gap: 16px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+  }
+
+  .stat-card {
+    flex: 1;
+    min-width: 130px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .stat-card .stat-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--sub);
+  }
+  .stat-card .stat-value {
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .stat-card .stat-value.highlight {
+    color: var(--accent2);
+    font-weight: 700;
+  }
+
+  /* ============ CONTROLS ============ */
+  .controls-row {
+    display: flex;
+    gap: 10px;
+    margin-top: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  button {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 50px;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.25s;
+    letter-spacing: 0.03em;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-family: inherit;
+  }
+  button:active { transform: scale(0.95); }
+
+  .btn-main {
+    background: linear-gradient(135deg, var(--accent), #ff6090);
+    color: #fff;
+    box-shadow: 0 4px 20px rgba(233,30,99,0.35);
+    font-size: 1.05rem;
+    padding: 13px 32px;
+  }
+  .btn-main:hover {
+    box-shadow: 0 6px 28px rgba(233,30,99,0.5);
+    transform: translateY(-2px);
+  }
+
+  .btn-secondary {
+    background: transparent;
+    color: var(--text);
+    border: 2px solid var(--border);
+  }
+  .btn-secondary:hover {
+    border-color: rgba(255,255,255,0.4);
+    background: rgba(255,255,255,0.04);
+  }
+
+  .btn-auto {
+    background: transparent;
+    color: var(--accent2);
+    border: 2px solid rgba(255,96,144,0.3);
+  }
+  .btn-auto:hover {
+    border-color: var(--accent2);
+    background: rgba(255,96,144,0.08);
+  }
+  .btn-auto.active {
+    background: rgba(255,96,144,0.12);
+    border-color: var(--accent2);
+    animation: pulse 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(255,96,144,0.4); }
+    50% { box-shadow: 0 0 0 12px rgba(255,96,144,0); }
+  }
+
+  /* ============ HISTORY GRID ============ */
+  .history-section {
+    margin-top: 20px;
+  }
+  .history-section h3 {
+    font-size: 0.85rem;
+    color: var(--sub);
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .history-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 10px;
+  }
+  .history-item {
+    aspect-ratio: 3/4;
+    border-radius: 8px;
+    overflow: hidden;
+    cursor: pointer;
+    position: relative;
+    background: var(--panel);
+    border: 2px solid transparent;
+    transition: all 0.25s;
+  }
+  .history-item:hover {
+    border-color: var(--accent2);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 24px rgba(233,30,99,0.25);
+  }
+  .history-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .history-item .hist-name {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(transparent, rgba(0,0,0,0.85));
+    color: #fff;
+    padding: 20px 8px 6px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* ============ FOOTER ============ */
+  .footer-note {
+    text-align: center;
+    margin-top: 16px;
+    color: rgba(255,255,255,0.2);
+    font-size: 0.65rem;
+    letter-spacing: 0.04em;
+  }
+
+  /* ============ RESPONSIVE ============ */
+  @media (max-width: 640px) {
+    .vn-screen { aspect-ratio: 4/5; min-height: 320px; }
+    .stats-row { flex-direction: column; gap: 8px; }
+    .stat-card { min-width: auto; }
+    .vn-dialog-box { padding: 12px 14px; min-height: 90px; }
+    .vn-dialog-box .speaker-name { font-size: 0.78rem; padding: 4px 12px; top: -24px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="vn-container">
+  <!-- Header -->
+  <div class="vn-header">
+    <h1>🎮 Galgame Character Generator</h1>
+    <p class="subtitle">ギャルゲーキャラクター生成器 · AI-Powered Visual Novel Art</p>
+  </div>
+
+  <!-- Screen (character portrait) -->
+  <div class="vn-screen" id="screen">
+    <img id="charImage" src="" alt="Character" style="opacity:0" />
+    <div class="scene-vignette"></div>
+    <div class="scene-name-tag" id="nameTag">???</div>
+    <div class="loading-overlay" id="loadingOverlay">
+      <div class="loading-spinner"></div>
+      <span class="loading-text" id="loadingText">✨ Generating character art...</span>
+    </div>
+    <div class="placeholder-art" id="placeholder">
+      <span class="icon">🎨</span>
+      <span class="msg">Click "Generate" to create a character</span>
+    </div>
+  </div>
+
+  <!-- Dialog Box -->
+  <div class="vn-dialog-box">
+    <div class="speaker-name" id="speakerName">???</div>
+    <p class="dialog-text" id="dialogText">……</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="stats-row" id="statsRow">
+    <div class="stat-card">
+      <span class="stat-label">📋 Archetype</span>
+      <span class="stat-value highlight" id="statArchetype">—</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">🎂 Age</span>
+      <span class="stat-value" id="statAge">—</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">💇 Appearance</span>
+      <span class="stat-value" id="statAppearance">—</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-label">🎀 Style</span>
+      <span class="stat-value" id="statStyle">—</span>
+    </div>
+  </div>
+
+  <!-- Controls -->
+  <div class="controls-row">
+    <button class="btn-main" id="btnGenerate">🎲 召唤新角色</button>
+    <button class="btn-secondary" id="btnSave">💾 保存立绘</button>
+    <button class="btn-auto" id="btnAuto">⏯ 自动轮播</button>
+  </div>
+
+  <!-- History -->
+  <div class="history-section" id="historySection" style="display:none">
+    <h3>📚 Character History</h3>
+    <div class="history-grid" id="historyGrid"></div>
+  </div>
+
+  <p class="footer-note">
+    Powered by AI · Every character is unique · Gallery mode ✨
+  </p>
+</div>
+
+<script>
+// ============================================================
+//  GALGAME CHARACTER GENERATOR
+// ============================================================
+
+// ---- Character archetype database ----
+const ARCHETYPES = [
+  { name: 'Tsundere · 傲娇', emoji: '😤', desc: '表面冷淡毒舌，内心温柔害羞。经典的双马尾傲娇系女主角。' },
+  { name: 'Kuudere · 酷娇', emoji: '😶', desc: '沉默寡言，情感淡漠，但在关键时刻展现深藏的温柔。' },
+  { name: 'Dandere · 闷娇', emoji: '😳', desc: '内向害羞，不善言辞，但在信任的人面前会展露真心。' },
+  { name: 'Yandere · 病娇', emoji: '🔪', desc: '表面甜美可爱，内心藏着疯狂执着的爱。千万不要背叛她。' },
+  { name: 'Deredere · 甜娇', emoji: '🥰', desc: '活泼开朗，元气满满，对所有人都温柔以待的阳光系女孩。' },
+  { name: 'Himedere · 姬娇', emoji: '👑', desc: '高贵优雅的大小姐，自带女王气场，内心却渴望平凡的温暖。' },
+  { name: 'Genki · 元气', emoji: '⚡', desc: '永远精力充沛的运动系少女，笑容是她的最强武器。' },
+  { name: 'Megane · 眼镜娘', emoji: '🤓', desc: '文静知性的文学少女，摘下眼镜后惊人地美丽。' },
+  { name: 'Oneesan · 姐姐系', emoji: '💋', desc: '成熟温柔的年上系，擅长照顾人，偶尔也会捉弄后辈。' },
+  { name: 'Bokukko · 仆娘', emoji: '⚔️', desc: '用"僕"自称的中性美少女，帅气与可爱并存的独特存在。' },
+  { name: 'Iinchou · 委员长', emoji: '📋', desc: '认真负责的风纪委员，其实也有想放纵一下的时候。' },
+  { name: 'Chuunibyou · 中二病', emoji: '🔮', desc: '沉浸在自己幻想世界中的少女，右眼封印着邪王真眼的力量。' },
+];
+
+const HAIR_COLORS = [
+  { en: 'black', zh: '黑长直', style: 'elegant long black hair' },
+  { en: 'silver white', zh: '银白', style: 'beautiful long silver white hair' },
+  { en: 'golden blonde', zh: '金发', style: 'gorgeous long golden blonde hair' },
+  { en: 'chestnut brown', zh: '栗色', style: 'soft long chestnut brown hair' },
+  { en: 'sakura pink', zh: '樱粉', style: 'cute long pink hair' },
+  { en: 'crimson red', zh: '红发', style: 'striking long crimson red hair' },
+  { en: 'deep blue', zh: '深蓝', style: 'mysterious long deep blue hair' },
+  { en: 'purple violet', zh: '紫发', style: 'elegant long purple violet hair' },
+  { en: 'mint green', zh: '薄荷绿', style: 'refreshing long mint green hair' },
+  { en: 'gradient pink-blue', zh: '渐变色', style: 'beautiful two-tone gradient hair pink to blue' },
+];
+
+const EYE_COLORS = [
+  { en: 'deep blue', zh: '蓝瞳' },
+  { en: 'emerald green', zh: '翠绿瞳' },
+  { en: 'ruby red', zh: '红瞳' },
+  { en: 'amethyst purple', zh: '紫瞳' },
+  { en: 'golden amber', zh: '琥珀瞳' },
+  { en: 'heterochromia blue-gold', zh: '异色瞳' },
+  { en: 'deep brown', zh: '棕瞳' },
+  { en: 'aqua cyan', zh: '青瞳' },
+];
+
+const OUTFITS = [
+  { en: 'Japanese school uniform, sailor fuku', zh: '水手服' },
+  { en: 'elegant gothic lolita dress, lace', zh: '哥特萝莉裙' },
+  { en: 'casual off-shoulder sweater, cute', zh: '针织毛衣' },
+  { en: 'traditional Japanese kimono, floral pattern', zh: '和服' },
+  { en: 'maid outfit, frilly apron', zh: '女仆装' },
+  { en: 'elegant evening dress, sparkling', zh: '晚礼服' },
+  { en: 'hoodie and skirt, street fashion', zh: '街头休闲' },
+  { en: 'shrine maiden hakama, miko outfit', zh: '巫女服' },
+  { en: 'school blazer uniform, pleated skirt', zh: '西式校服' },
+  { en: 'casual sundress, summer vibe', zh: '夏日连衣裙' },
+];
+
+const BACKGROUNDS = [
+  { en: 'cherry blossom garden, spring petals', zh: '樱花庭院' },
+  { en: 'classroom after school, sunset lighting', zh: '放学后的教室' },
+  { en: 'starry night sky, magical atmosphere', zh: '星空下' },
+  { en: 'seaside beach at dusk', zh: '黄昏海边' },
+  { en: 'traditional Japanese shrine, quiet', zh: '神社' },
+  { en: 'rooftop at golden hour, city view', zh: '天台黄昏' },
+  { en: 'library with warm lighting', zh: '图书馆' },
+  { en: 'flower field, colorful blossoms', zh: '花田' },
+];
+
+// ---- Japanese name database ----
+const SURNAMES = [
+  '桜庭', '星野', '月城', '七海', '天宮', '綾瀬', '如月', '風間',
+  '朝霧', '神楽', '白雪', '鳳凰院', '氷上', '春日野', '橘', '黒崎',
+  '紫苑', '水無月', '一条', '二階堂', '藤原', '桐谷', '綾小路', '佐々木',
+];
+const GIVEN_NAMES = [
+  '凛', '桜', '雫', '茜', '葵', '結衣', '陽菜', '美咲',
+  '真白', '千尋', '詩織', '優花', '楓', '琴音', '瑠璃', '光',
+  '未來', '遥', '悠希', '渚', '愛衣', '麻衣', '雪乃', '玲奈',
+];
+
+// ---- Intro lines for archetypes ----
+const INTRO_LINES = [
+  '……初次见面。我是{name}。请多指教。',
+  '咦？你一直在看我吗？……真是的，才不是因为你呢！',
+  '啊哈哈～又见面啦！{name}今天也超～～元气哟！',
+  'ふふ……终于等到你了。{name}一直在等你哦。',
+  '哼，再看的话……我可不管会发生什么哦。',
+  '你好～我是{name}！能认识你是我的荣幸呢♪',
+  '……（默默注视着你，脸上泛起微红）',
+  '哦？你就是新来的转校生吗？我是{name}，请多关照啦！',
+];
+
+// ---- State ----
+let currentCharacter = null;
+let history = [];
+let autoTimer = null;
+let isLoading = false;
+
+// ---- DOM refs ----
+const screen = document.getElementById('screen');
+const charImage = document.getElementById('charImage');
+const nameTag = document.getElementById('nameTag');
+const speakerName = document.getElementById('speakerName');
+const dialogText = document.getElementById('dialogText');
+const loadingOverlay = document.getElementById('loadingOverlay');
+const loadingText = document.getElementById('loadingText');
+const placeholder = document.getElementById('placeholder');
+const statsRow = document.getElementById('statsRow');
+const historySection = document.getElementById('historySection');
+const historyGrid = document.getElementById('historyGrid');
+const btnGenerate = document.getElementById('btnGenerate');
+const btnSave = document.getElementById('btnSave');
+const btnAuto = document.getElementById('btnAuto');
+
+// ---- Random helpers ----
+function rng(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function chance(p) { return Math.random() < p; }
+
+// ---- Generate character data ----
+function generateCharacter() {
+  const archetype = pick(ARCHETYPES);
+  const surname = pick(SURNAMES);
+  const givenName = pick(GIVEN_NAMES);
+  const hair = pick(HAIR_COLORS);
+  const eyes = pick(EYE_COLORS);
+  const outfit = pick(OUTFITS);
+  const bg = pick(BACKGROUNDS);
+  const age = rng(15, 24);
+  const bust = pick(['slender', 'average', 'graceful', 'petite']);
+
+  // Pick an expression that matches archetype
+  const expressionMap = {
+    'Tsundere · 傲娇': 'tsundere expression, blushing, looking away, pouting slightly',
+    'Kuudere · 酷娇': 'cool expression, calm, emotionless, beautiful, piercing gaze',
+    'Dandere · 闷娇': 'shy expression, blushing, nervous, looking down slightly',
+    'Yandere · 病娇': 'sweet smile, slightly unsettling, loving but intense stare',
+    'Deredere · 甜娇': 'bright warm smile, cheerful, loving expression, happy',
+    'Himedere · 姬娇': 'confident elegant smile, noble, proud but gentle',
+    'Genki · 元气': 'energetic grin, excited, dynamic pose, sparkling eyes',
+    'Megane · 眼镜娘': 'gentle smile, glasses, intelligent, soft gaze',
+    'Oneesan · 姐姐系': 'mature gentle smile, warm, caring expression',
+    'Bokukko · 仆娘': 'confident tomboyish grin, cool, slightly boyish charm',
+    'Iinchou · 委员长': 'serious but kind expression, composed, responsible',
+    'Chuunibyou · 中二病': 'dramatic pose, eye patch or bandage, mysterious smile',
+  };
+
+  const expression = expressionMap[archetype.name] || 'gentle smile, looking at viewer';
+
+  // Build AI prompt
+  const prompt = [
+    '1girl, solo, upper body portrait',
+    `${hair.style}`,
+    `${eyes.en} eyes`,
+    `wearing ${outfit.en}`,
+    `${expression}`,
+    `${bg.en}`,
+    'anime style, visual novel cg art, galgame style, high quality illustration',
+    'soft cel shading, beautiful detailed eyes, delicate features',
+    'professional anime art, studio quality, trending on pixiv',
+  ].join(', ');
+
+  const charName = `${surname} ${givenName}`;
+
+  // Pick intro line
+  let intro = pick(INTRO_LINES).replace('{name}', charName);
+
+  return {
+    id: Date.now(),
+    name: charName,
+    nameJp: `${surname} ${givenName}`,
+    archetype: archetype.name,
+    archetypeEmoji: archetype.emoji,
+    archetypeDesc: archetype.desc,
+    age,
+    hair: hair.zh,
+    eyes: eyes.zh,
+    outfit: outfit.zh,
+    bg: bg.zh,
+    prompt,
+    intro,
+    bust,
+    expression,
+  };
+}
+
+// ---- Load image from Pollinations AI ----
+function loadCharacterImage(character) {
+  return new Promise((resolve, reject) => {
+    const encodedPrompt = encodeURIComponent(character.prompt);
+    const url = `https://image.pollinations.ai/prompt/${encodedPrompt}?width=768&height=512&nofeed=true&seed=${character.id % 100000}`;
+
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+
+    const timeout = setTimeout(() => {
+      img.src = '';
+      reject(new Error('Image generation timed out'));
+    }, 45000);
+
+    img.onload = () => {
+      clearTimeout(timeout);
+      resolve(url);
+    };
+
+    img.onerror = () => {
+      clearTimeout(timeout);
+      reject(new Error('Failed to load image'));
+    };
+
+    img.src = url;
+  });
+}
+
+// ---- Render character ----
+async function renderCharacter(character) {
+  currentCharacter = character;
+  isLoading = true;
+
+  // Update UI immediately
+  nameTag.textContent = character.name;
+  speakerName.textContent = character.name;
+  dialogText.textContent = character.intro;
+  document.getElementById('statArchetype').textContent = `${character.archetypeEmoji} ${character.archetype}`;
+  document.getElementById('statAge').textContent = `${character.age} 岁`;
+  document.getElementById('statAppearance').textContent = `${character.hair} · ${character.eyes}`;
+  document.getElementById('statStyle').textContent = character.outfit;
+
+  // Show loading
+  loadingOverlay.classList.remove('hidden');
+  placeholder.style.display = 'none';
+  charImage.style.opacity = '0';
+  loadingText.textContent = `✨ 正在生成 ${character.name} 的立绘...`;
+
+  btnGenerate.disabled = true;
+  btnGenerate.textContent = '⏳ 生成中...';
+
+  try {
+    const imageUrl = await loadCharacterImage(character);
+    charImage.src = imageUrl;
+    charImage.onload = () => {
+      charImage.style.opacity = '1';
+    };
+    character.imageUrl = imageUrl;
+    loadingOverlay.classList.add('hidden');
+    placeholder.style.display = 'none';
+  } catch (err) {
+    console.warn('Primary image failed, trying fallback...', err);
+    // Try a simpler prompt as fallback
+    try {
+      const simplePrompt = encodeURIComponent(
+        `1girl, solo, portrait, anime style, galgame cg, ${currentCharacter.hair} hair, ${currentCharacter.eyes} eyes, ${currentCharacter.outfit}, high quality`
+      );
+      const fallbackUrl = `https://image.pollinations.ai/prompt/${simplePrompt}?width=768&height=512&nofeed=true&seed=${Date.now() % 100000}`;
+      const fbImg = new Image();
+      fbImg.crossOrigin = 'anonymous';
+      await new Promise((res, rej) => {
+        fbImg.onload = res;
+        fbImg.onerror = rej;
+        fbImg.src = fallbackUrl;
+        setTimeout(rej, 30000);
+      });
+      charImage.src = fallbackUrl;
+      charImage.onload = () => { charImage.style.opacity = '1'; };
+      character.imageUrl = fallbackUrl;
+      loadingOverlay.classList.add('hidden');
+      placeholder.style.display = 'none';
+    } catch (fallbackErr) {
+      console.error('All image attempts failed:', fallbackErr);
+      loadingOverlay.classList.add('hidden');
+      placeholder.style.display = 'flex';
+      // Still show character info even without image
+      charImage.style.opacity = '0';
+    }
+  }
+
+  isLoading = false;
+  btnGenerate.disabled = false;
+  btnGenerate.innerHTML = '🎲 召唤新角色';
+}
+
+// ---- Save image ----
+function saveImage() {
+  if (!currentCharacter?.imageUrl) {
+    alert('请先生成一个角色！');
+    return;
+  }
+
+  // Fetch image as blob and download
+  fetch(currentCharacter.imageUrl)
+    .then(r => r.blob())
+    .then(blob => {
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.download = `galgame-${currentCharacter.name}-${Date.now()}.jpg`;
+      link.href = url;
+      link.click();
+      URL.revokeObjectURL(url);
+    })
+    .catch(() => {
+      // Fallback: open in new tab
+      window.open(currentCharacter.imageUrl, '_blank');
+    });
+}
+
+// ---- Auto mode ----
+function toggleAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    btnAuto.classList.remove('active');
+    btnAuto.innerHTML = '⏯ 自动轮播';
+  } else {
+    btnAuto.classList.add('active');
+    btnAuto.innerHTML = '⏸ 停止轮播';
+    autoGenerate();
+  }
+}
+
+function autoGenerate() {
+  if (!autoTimer) return;
+  if (isLoading) return;
+  const character = generateCharacter();
+  renderCharacter(character).then(() => {
+    addToHistory(character);
+    autoTimer = setTimeout(autoGenerate, 3500);
+  });
+}
+
+// ---- History ----
+function addToHistory(character) {
+  history.unshift(character);
+  if (history.length > 30) history.pop();
+  renderHistory();
+}
+
+function renderHistory() {
+  if (history.length === 0) {
+    historySection.style.display = 'none';
+    return;
+  }
+  historySection.style.display = 'block';
+  historyGrid.innerHTML = history.map((c, i) => `
+    <div class="history-item" onclick="recallCharacter(${i})" title="${c.name} · ${c.archetype}">
+      ${c.imageUrl ? `<img src="${c.imageUrl}" alt="${c.name}" loading="lazy" />` : '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(255,255,255,0.3)">No Image</div>'}
+      <div class="hist-name">${c.name}</div>
+    </div>
+  `).join('');
+}
+
+function recallCharacter(index) {
+  const character = history[index];
+  if (!character) return;
+  nameTag.textContent = character.name;
+  speakerName.textContent = character.name;
+  dialogText.textContent = character.intro;
+  document.getElementById('statArchetype').textContent = `${character.archetypeEmoji} ${character.archetype}`;
+  document.getElementById('statAge').textContent = `${character.age} 岁`;
+  document.getElementById('statAppearance').textContent = `${character.hair} · ${character.eyes}`;
+  document.getElementById('statStyle').textContent = character.outfit;
+  if (character.imageUrl) {
+    charImage.src = character.imageUrl;
+    charImage.style.opacity = '1';
+    placeholder.style.display = 'none';
+  }
+  currentCharacter = character;
+}
+
+// ---- Event listeners ----
+btnGenerate.addEventListener('click', () => {
+  if (isLoading) return;
+  const character = generateCharacter();
+  renderCharacter(character).then(() => {
+    addToHistory(character);
+  });
+});
+
+btnSave.addEventListener('click', saveImage);
+btnAuto.addEventListener('click', () => {
+  if (autoTimer) {
+    clearTimeout(autoTimer);
+    autoTimer = null;
+    btnAuto.classList.remove('active');
+    btnAuto.innerHTML = '⏯ 自动轮播';
+  } else {
+    btnAuto.classList.add('active');
+    btnAuto.innerHTML = '⏸ 停止轮播';
+    autoTimer = setInterval(() => {
+      if (isLoading) return;
+      const character = generateCharacter();
+      renderCharacter(character).then(() => addToHistory(character));
+    }, 5000);
+  }
+});
+
+// Click on image to regenerate
+screen.addEventListener('click', (e) => {
+  if (e.target === charImage || e.target === placeholder) {
+    if (isLoading) return;
+    const character = generateCharacter();
+    renderCharacter(character).then(() => addToHistory(character));
+  }
+});
+
+// ---- Initial load ----
+async function init() {
+  const character = generateCharacter();
+  await renderCharacter(character);
+  addToHistory(character);
+}
+init();
+</script>
+
+</body>
+</html>
